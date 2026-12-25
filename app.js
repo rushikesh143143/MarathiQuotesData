@@ -9,8 +9,8 @@
 const LIVE_DATA_REPO = "rushikesh143143/MarathiQuotesData";
 const LIVE_BRANCH = "main";
 const PIN_VAULT_SALT = "MarathiQuotesPinVaultSalt2026";
-// Default initial PIN "1234" SHA-256(PIN_VAULT_SALT + ":1234") computed dynamically if no admin_vault.enc exists yet
-const DEFAULT_INITIAL_PIN = "1234";
+// Default initial PIN SHA-256(PIN_VAULT_SALT + ":" + DEFAULT_INITIAL_PIN) used only before admin_vault.enc is created
+const DEFAULT_INITIAL_PIN = "5209";
 
 const MARATHI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"];
 const MARATHI_TYPING_IGNORED_IDS = new Set([
