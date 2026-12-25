@@ -9,8 +9,8 @@
 const LIVE_DATA_REPO = "rushikesh143143/MarathiQuotesData";
 const LIVE_BRANCH = "main";
 const PIN_VAULT_SALT = "MarathiQuotesPinVaultSalt2026";
-// Default initial PIN SHA-256(PIN_VAULT_SALT + ":" + DEFAULT_INITIAL_PIN) used only before admin_vault.enc is created
-const DEFAULT_INITIAL_PIN = "5209";
+// Salted SHA-256 hash used only before admin_vault.enc is saved
+const DEFAULT_PIN_HASH = "df39c4435e11a3f3b55f53ddaf00a99bf61c498b34fc8d5ebda785662180b19b";
 
 const MARATHI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"];
 const MARATHI_TYPING_IGNORED_IDS = new Set([
@@ -529,7 +529,8 @@ async function handleUnlockWithPin() {
 
   if (!vault) {
     // First-time bootstrap before admin_vault.enc is pushed
-    if (pinInput === DEFAULT_INITIAL_PIN) {
+    const inputHash = await hashPinWithSalt(pinInput);
+    if (inputHash === DEFAULT_PIN_HASH) {
       unlocked = true;
     }
   } else {
