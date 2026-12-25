@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>मराठी सुविचार - ॲडमिन कंट्रोल डॅशबोर्ड</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Mukta', 'Poppins', sans-serif;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- PIN Lock Modal -->
+  <div id="pinLockModal" class="fixed inset-0 bg-slate-900/90 backdrop-blur-md z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 text-center space-y-4 border border-slate-100">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-[#7B1E3A] text-amber-300 flex items-center justify-center text-3xl shadow-md">
+        🔐
+      </div>
+
+      <div>
+        <h3 class="text-xl font-extrabold text-slate-900">मराठी सुविचार ॲडमिन</h3>
+        <p class="text-xs text-slate-500 mt-1">कॅटेगरी, सुविचार आणि व्हर्जन अपडेट करण्यासाठी ४-अंकी गुप्त पिन टाका:</p>
+      </div>
+
+      <div class="space-y-2">
+        <input type="password" id="inputPinCode" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="• • • •" class="w-full text-center tracking-[0.5em] text-2xl font-black bg-slate-50 border-2 border-slate-300 rounded-2xl py-3 focus:outline-none focus:border-[#7B1E3A] focus:ring-4 focus:ring-[#7B1E3A]/10">
+        <p id="pinErrorMsg" class="text-xs text-red-600 font-bold hidden">❌ चुकीचा पिन! कृपया पुन्हा प्रयत्न करा.</p>
+      </div>
+
+      <button id="btnUnlockWithPin" type="button" class="w-full py-3 bg-[#7B1E3A] hover:bg-[#5E142B] text-white font-bold text-sm rounded-xl transition shadow-md flex items-center justify-center gap-2 cursor-pointer">
+        <span>अनलॉक करा</span>
+        <span>➔</span>
+      </button>
+
+      <p id="pinVaultHintText" class="text-[11px] text-slate-400">
+        🔒 AES-256 GCM एन्क्रिप्टेड पिन व्हॉल्ट सिस्टीम (पहिल्या वेळी डिफॉल्ट पिन: 1234)
+      </p>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="bg-[#7B1E3A] text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-400 text-[#7B1E3A] flex items-center justify-center font-extrabold text-xl shadow">
+          सु
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-wide flex items-center gap-2">
+            <span>मराठी सुविचार - ॲडमिन डॅशबोर्ड</span>
+            <span class="text-[11px] bg-amber-400 text-slate-900 px-2 py-0.5 rounded-full font-extrabold">V1.0</span>
+          </h1>
+          <p class="text-xs text-amber-200">कॅटेगरीज, मराठी टायपिंग, व्हर्जन कंट्रोल व GitHub ऑटो-पब्लिश</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- GitHub Status Badge -->
+        <button id="btnGitHubStatusBadge" type="button" class="bg-white/10 hover:bg-white/20 text-xs font-semibold px-2.5 py-2 rounded-lg border border-white/20 flex items-center gap-1.5 cursor-pointer" title="GitHub Key & PIN Vault सेटिंग्ज उघडा">
+          <span id="githubStatusDot" class="w-2 h-2 rounded-full bg-amber-300"></span>
+          <span id="githubStatusLabel">Key तपासा</span>
+        </button>
+
+        <!-- Marathi Phonetic Typing Toggle -->
+        <button id="btnToggleMarathiTyping" type="button" class="bg-emerald-500/90 hover:bg-emerald-600 text-white text-xs sm:text-sm font-bold px-3 py-2 rounded-lg transition flex items-center gap-1.5 border border-emerald-300/60 shadow-sm cursor-pointer" title="मराठी फोनेटिक टायपिंग चालू/बंद करा (Ctrl+M)">
+          <span class="font-extrabold">अ/A</span>
+          <span class="hidden sm:inline">मराठी: ON</span>
+          <span class="sm:hidden">ON</span>
+        </button>
+
+        <!-- Load Live Data -->
+        <button id="btnLoadGitHub" type="button" class="bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 border border-white/20 cursor-pointer" title="GitHub वरील ताजा डेटा लोड करा">
+          <span>☁️</span>
+          <span class="hidden sm:inline">डेटा लोड करा</span>
+        </button>
+
+        <!-- Export JSON -->
+        <button id="btnExportJson" type="button" class="bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 border border-white/20 cursor-pointer" title="quotes_data.json व version.json डाउनलोड करा">
+          <span>⬇️</span>
+          <span class="hidden md:inline">JSON डाउनलोड</span>
+        </button>
+
+        <!-- Settings -->
+        <button id="btnOpenSettings" type="button" class="bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 border border-white/20 cursor-pointer" title="GitHub Token व PIN Vault सेटिंग्ज">
+          <span>⚙️</span>
+          <span class="hidden sm:inline">Settings</span>
+        </button>
+
+        <!-- Publish Live -->
+        <button id="btnPublishLive" type="button" class="bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs sm:text-sm font-extrabold px-4 py-2 rounded-lg transition shadow-md flex items-center gap-1.5 cursor-pointer">
+          <span>🚀</span>
+          <span>Publish Live</span>
+          <span id="unsavedDot" class="hidden w-2 h-2 rounded-full bg-red-600 animate-pulse"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Alert Toast -->
+  <div id="alertBanner" class="hidden max-w-7xl mx-auto w-full px-4 mt-3">
+    <div id="alertBannerBox" class="rounded-xl px-4 py-2.5 text-sm font-bold shadow-sm border flex items-center justify-between gap-2">
+      <span id="alertBannerText"></span>
+      <button type="button" onclick="document.getElementById('alertBanner').classList.add('hidden')" class="text-xs opacity-75 hover:opacity-100 cursor-pointer">✕</button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto w-full px-4 py-5 flex-1 space-y-5">
+    <!-- Top Stats & Nav Tabs -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="tabQuotesBtn" type="button" class="px-4 py-2 text-xs sm:text-sm font-bold rounded-xl bg-[#7B1E3A] text-white shadow-sm flex items-center gap-2 cursor-pointer">
+          <span>💬</span>
+          <span>कॅटेगरी व सुविचार</span>
+          <span id="totalQuotesBadge" class="bg-amber-400 text-slate-900 text-xs px-2 py-0.5 rounded-full font-extrabold">0</span>
+        </button>
+        <button id="tabVersionBtn" type="button" class="px-4 py-2 text-xs sm:text-sm font-bold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 flex items-center gap-2 cursor-pointer">
+          <span>🔄</span>
+          <span>व्हर्जन व अ‍ॅप अपडेट</span>
+          <span id="dataVersionBadge" class="bg-emerald-100 text-emerald-800 text-xs px-2 py-0.5 rounded-full font-extrabold">v1</span>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+        <span>शेवटचे अपडेट: <strong id="lastUpdatedLabel" class="text-slate-800">-</strong></span>
+        <span class="hidden sm:inline">•</span>
+        <span>एकूण कॅटेगरीज: <strong id="totalCategoriesLabel" class="text-slate-800">0</strong></span>
+      </div>
+    </div>
+
+    <!-- TAB 1: Categories & Quotes -->
+    <section id="sectionQuotes" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Categories Column -->
+      <div class="lg:col-span-4 space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+              <span>🏷️</span>
+              <span>कॅटेगरीज</span>
+            </h2>
+            <button id="btnAddCategory" type="button" class="px-3 py-1.5 bg-[#7B1E3A] hover:bg-[#5E142B] text-white text-xs font-bold rounded-xl transition cursor-pointer">
+              + नवीन कॅटेगरी
+            </button>
+          </div>
+
+          <div id="categoriesList" class="space-y-2 max-h-[540px] overflow-y-auto custom-scrollbar pr-1">
+            <!-- Rendered via JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Quotes Column -->
+      <div class="lg:col-span-8 space-y-4">
+        <!-- Quick Add Quote Box -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+              <span>✍️</span>
+              <span>नवीन सुविचार जोडा</span>
+            </h2>
+            <span class="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-semibold">
+              टिप: इंग्लिशमध्ये लिहा (उदा. suvichar) आणि Space दाबा!
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">कॅटेगरी निवडा</label>
+              <select id="quickQuoteCategory" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-[#7B1E3A]"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">लेखक / संदर्भ (ऐच्छिक)</label>
+              <input id="quickQuoteAuthor" type="text" placeholder="उदा. स्वामी विवेकानंद (रिकामे ठेवू शकता)" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-[#7B1E3A]">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">मराठी सुविचार</label>
+            <textarea id="quickQuoteText" rows="3" placeholder="इथे सुविचार लिहा (मराठी किंवा English-to-Marathi टायपिंगने)..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#7B1E3A]"></textarea>
+          </div>
+
+          <div class="flex justify-end">
+            <button id="btnQuickAddQuote" type="button" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow-sm transition cursor-pointer flex items-center gap-1.5">
+              <span>➕</span>
+              <span>सुविचार सेव्ह करा</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quotes List -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="quotesListHeading" class="text-base font-extrabold text-slate-800">सर्व सुविचार</h3>
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+              <input id="inputSearchQuotes" type="search" placeholder="सुविचार शोधा..." class="w-full sm:w-64 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-[#7B1E3A]">
+            </div>
+          </div>
+
+          <div id="quotesList" class="space-y-2.5 max-h-[520px] overflow-y-auto custom-scrollbar pr-1">
+            <!-- Rendered via JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Version & App Update Control -->
+    <section id="sectionVersion" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- App Update Configuration -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">📲 अ‍ॅप अपडेट कंट्रोल (version.json)</h2>
+              <p class="text-xs text-slate-500">अ‍ॅप उघडल्यावर युझरला अपडेट डायलॉग दाखवण्यासाठी सेटिंग्ज</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Data Version (ऑटो वाढतो)</label>
+              <input id="cfgDataVersion" type="number" min="1" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Latest App Version Code</label>
+              <input id="cfgAppVersionCode" type="number" min="1" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Latest App Version Name</label>
+              <input id="cfgAppVersionName" type="text" placeholder="1.0" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold">
+            </div>
+            <div class="flex items-center pt-5">
+              <label class="flex items-center gap-2 cursor-pointer select-none">
+                <input id="cfgForceUpdate" type="checkbox" class="w-4 h-4 accent-[#7B1E3A] rounded">
+                <span class="text-sm font-bold text-slate-800">Force Update (अनिवार्य अपडेट)</span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">अपडेट डायलॉग शीर्षक</label>
+            <input id="cfgUpdateTitle" type="text" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">अपडेट संदेश</label>
+            <textarea id="cfgUpdateMessage" rows="2" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Play Store / Update URL</label>
+            <input id="cfgPlayStoreUrl" type="text" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono">
+          </div>
+        </div>
+
+        <!-- Remote AdMob Controls -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <div class="border-b border-slate-100 pb-3">
+            <h2 class="text-lg font-extrabold text-slate-900">📢 AdMob रिमोट कंट्रोल</h2>
+            <p class="text-xs text-slate-500">अ‍ॅपमधील Banner, Native व Interstitial जाहिराती रिमोटली नियंत्रित करा</p>
+          </div>
+
+          <div class="space-y-3">
+            <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <span class="text-sm font-bold text-slate-800">सर्व जाहिराती चालू (Enable Ads)</span>
+              <input id="cfgEnableAds" type="checkbox" class="w-4 h-4 accent-[#7B1E3A]">
+            </label>
+            <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <span class="text-sm font-bold text-slate-800">Banner Ad चालू ठेवा</span>
+              <input id="cfgEnableBannerAds" type="checkbox" class="w-4 h-4 accent-[#7B1E3A]">
+            </label>
+            <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <span class="text-sm font-bold text-slate-800">List मधील Native MediaView Ad चालू ठेवा</span>
+              <input id="cfgEnableNativeAds" type="checkbox" class="w-4 h-4 accent-[#7B1E3A]">
+            </label>
+            <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <span class="text-sm font-bold text-slate-800">Interstitial Ad चालू ठेवा</span>
+              <input id="cfgEnableInterstitialAds" type="checkbox" class="w-4 h-4 accent-[#7B1E3A]">
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Interstitial Click Interval (किमान ३)</label>
+              <input id="cfgInterstitialInterval" type="number" min="2" max="20" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold">
+            </div>
+            <div class="flex items-center pt-5">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="cfgForceTestAds" type="checkbox" class="w-4 h-4 accent-[#7B1E3A]">
+                <span class="text-sm font-bold text-slate-800">Force Test Ads</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="pt-2 flex justify-end">
+            <button id="btnApplyVersionForm" type="button" class="px-4 py-2 bg-[#7B1E3A] hover:bg-[#5E142B] text-white text-sm font-bold rounded-xl transition cursor-pointer">
+              ✓ व्हर्जन सेटिंग्ज लागू करा
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Category Add/Edit Modal -->
+  <div id="categoryModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 id="categoryModalTitle" class="text-lg font-extrabold text-slate-900">नवीन कॅटेगरी</h3>
+        <button type="button" id="btnCloseCategoryModal" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">कॅटेगरीचे नाव (मराठी)</label>
+          <input id="catInputName" type="text" placeholder="उदा. प्रेरणादायी" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-[#7B1E3A]">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">इमोजी (Emoji)</label>
+            <input id="catInputEmoji" type="text" placeholder="✨" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm text-center">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">कार्ड रंग (Accent Color)</label>
+            <input id="catInputColor" type="color" value="#7B1E3A" class="w-full h-10 bg-slate-50 border border-slate-300 rounded-xl p-1 cursor-pointer">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Category ID (English slug - ऐच्छिक)</label>
+          <input id="catInputId" type="text" placeholder="उदा. motivation" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono">
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="btnCancelCategoryModal" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl cursor-pointer">रद्द करा</button>
+        <button type="button" id="btnSaveCategory" class="px-5 py-2 bg-[#7B1E3A] hover:bg-[#5E142B] text-white text-sm font-bold rounded-xl cursor-pointer">सेव्ह करा</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quote Edit Modal -->
+  <div id="quoteModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 class="text-lg font-extrabold text-slate-900">सुविचार संपादित करा</h3>
+        <button type="button" id="btnCloseQuoteModal" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">कॅटेगरी</label>
+          <select id="editQuoteCategory" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">सुविचार</label>
+          <textarea id="editQuoteText" rows="4" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">लेखक / संदर्भ (ऐच्छिक)</label>
+          <input id="editQuoteAuthor" type="text" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm">
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="btnCancelQuoteModal" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl cursor-pointer">रद्द करा</button>
+        <button type="button" id="btnSaveEditedQuote" class="px-5 py-2 bg-[#7B1E3A] hover:bg-[#5E142B] text-white text-sm font-bold rounded-xl cursor-pointer">अपडेट करा</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GitHub & PIN Vault Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900">⚙️ GitHub व PIN Vault सेटिंग्ज</h3>
+          <p class="text-xs text-slate-500">थेट GitHub वर पब्लिश करण्यासाठी Token आणि ४-अंकी पिन सेव्ह करा</p>
+        </div>
+        <button type="button" id="btnCloseSettingsModal" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div id="keyExpiredBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold rounded-xl p-3"></div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">GitHub Repository</label>
+          <input id="inputRepoName" type="text" value="rushikesh143143/MarathiQuotesData" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Branch</label>
+          <input id="inputBranchName" type="text" value="main" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono">
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">GitHub Personal Access Token (PAT)</label>
+        <input id="inputGitHubToken" type="password" placeholder="ghp_... किंवा github_pat_..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-mono">
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">४-अंकी गुप्त पिन (ऐच्छिक — रिकामे ठेवल्यास सध्याचा पिन राहील)</label>
+        <input id="inputVaultPin" type="password" maxlength="4" inputmode="numeric" placeholder="• • • •" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm tracking-widest">
+      </div>
+
+      <p id="keySaveStatusMsg" class="text-xs font-bold hidden"></p>
+
+      <button id="btnSaveKeyAndVault" type="button" class="w-full py-3 bg-[#7B1E3A] hover:bg-[#5E142B] text-white text-sm font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+        <span>🔐</span>
+        <span>Save Key &amp; PIN Vault (1-Click)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Feedback Modal -->
+  <div id="feedbackModal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+    <div id="feedbackModalCard" class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 text-center space-y-4 border border-emerald-200">
+      <div id="feedbackModalIcon" class="w-16 h-16 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl shadow">✅</div>
+      <h3 id="feedbackModalTitle" class="text-xl font-bold text-emerald-800">यशस्वी!</h3>
+      <p id="feedbackModalMessage" class="text-sm text-slate-600"></p>
+      <button id="feedbackModalCloseBtn" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl transition cursor-pointer">ठीक आहे</button>
+    </div>
+  </div>
+
+  <!-- Marathi Phonetic Suggestion Popup -->
+  <div id="marathiSuggestPopup" class="hidden fixed z-[70] bg-white border border-slate-300 rounded-xl shadow-xl p-1.5 min-w-[200px] max-w-[300px]">
+    <div class="flex items-center justify-between px-2 pb-1 mb-1 border-b border-slate-100 text-[10px] text-slate-400 font-bold">
+      <span>मराठी शब्द निवडा (Space / 1-5)</span>
+      <span id="marathiSuggestSource">Offline</span>
+    </div>
+    <div id="marathiSuggestList" class="space-y-0.5"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
