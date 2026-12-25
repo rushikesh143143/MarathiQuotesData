@@ -645,6 +645,69 @@ async function loadDataFromServer() {
   }
 }
 
+async function pushFilesSingleCommit(filesMap, commitMessage) {
+  const { token, repo, branch } = getGitHubCredentials();
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github.v3+json",
+    "Content-Type": "application/json"
+  };
+
+  // 1. Get latest commit SHA on branch
+  const refRes = await fetch(`https://api.github.com/repos/${repo}/git/ref/heads/${encodeURIComponent(branch)}?t=${Date.now()}`, { headers });
+  if (!refRes.ok) {
+    const err = new Error(`GitHub ref fetch failed (${refRes.status})`);
+    err.status = refRes.status;
+    throw err;
+  }
+  const refData = await refRes.json();
+  const latestCommitSha = refData.object.sha;
+
+  // 2. Get base tree SHA from latest commit
+  const commitRes = await fetch(`https://api.github.com/repos/${repo}/git/commits/${latestCommitSha}`, { headers });
+  if (!commitRes.ok) throw new Error(`GitHub commit fetch failed (${commitRes.status})`);
+  const commitData = await commitRes.json();
+  const baseTreeSha = commitData.tree.sha;
+
+  // 3. Create tree with all updated files in one call
+  const tree = Object.entries(filesMap).map(([path, content]) => ({
+    path,
+    mode: "100644",
+    type: "blob",
+    content
+  }));
+
+  const treeRes = await fetch(`https://api.github.com/repos/${repo}/git/trees`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ base_tree: baseTreeSha, tree })
+  });
+  if (!treeRes.ok) throw new Error(`GitHub tree create failed (${treeRes.status})`);
+  const treeData = await treeRes.json();
+
+  // 4. Create new commit
+  const newCommitRes = await fetch(`https://api.github.com/repos/${repo}/git/commits`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      message: commitMessage,
+      tree: treeData.sha,
+      parents: [latestCommitSha]
+    })
+  });
+  if (!newCommitRes.ok) throw new Error(`GitHub commit create failed (${newCommitRes.status})`);
+  const newCommitData = await newCommitRes.json();
+
+  // 5. Move branch ref to new commit (triggers a single Cloudflare build)
+  const updateRefRes = await fetch(`https://api.github.com/repos/${repo}/git/refs/heads/${encodeURIComponent(branch)}`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify({ sha: newCommitData.sha })
+  });
+  if (!updateRefRes.ok) throw new Error(`GitHub ref update failed (${updateRefRes.status})`);
+  return newCommitData;
+}
+
 async function publishToGitHubLive() {
   const { token } = getGitHubCredentials();
   if (!isValidGitHubTokenFormat(token)) {
@@ -672,16 +735,27 @@ async function publishToGitHubLive() {
     const quotesJson = JSON.stringify(state.quotesData, null, 2);
     const versionJson = JSON.stringify(state.versionConfig, null, 2);
 
-    await pushGitHubFile(
-      "quotes_data.json",
-      utf8ToBase64(quotesJson),
-      `Update quotes_data.json (v${nextDataVersion})`
-    );
-    await pushGitHubFile(
-      "version.json",
-      utf8ToBase64(versionJson),
-      `Bump version.json to data_version v${nextDataVersion}`
-    );
+    try {
+      await pushFilesSingleCommit(
+        {
+          "quotes_data.json": quotesJson,
+          "version.json": versionJson
+        },
+        `Publish Marathi Quotes v${nextDataVersion}`
+      );
+    } catch (atomicErr) {
+      if (atomicErr.status === 401 || atomicErr.status === 403) throw atomicErr;
+      await pushGitHubFile(
+        "quotes_data.json",
+        utf8ToBase64(quotesJson),
+        `Update quotes_data.json (v${nextDataVersion})`
+      );
+      await pushGitHubFile(
+        "version.json",
+        utf8ToBase64(versionJson),
+        `Bump version.json to data_version v${nextDataVersion}`
+      );
+    }
 
     markUnsaved(false);
     renderAll();

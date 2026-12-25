@@ -1,0 +1,8 @@
+/version.json
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/quotes_data.json
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/admin_vault.enc
+  Cache-Control: no-store, no-cache, must-revalidate
